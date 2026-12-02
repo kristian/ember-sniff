@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import './silence-ember-zli.js';
 import { createWriteStream } from 'node:fs';
-import { exit } from 'node:process';
+import { exit, stdin } from 'node:process';
+import { readOutboundFrames } from './frame-input.js';
 
 import { createRequire } from 'module';
 const requireHere = createRequire(import.meta.url);
@@ -31,6 +32,7 @@ program
   .option('-r, --rtscts', 'Enable RTS/CTS flow control', false)
   .option('-P, --radio-power <dBm>', 'Radio transmit power [-128 to 127] dBm', parseInt, 5)
   .option('-o, --out <file>', 'out file (default: stdout)')
+  .option('-s, --send', 'Transmit outbound frames read from stdin, one hex-encoded IEEE 802.15.4 frame per line', false)
   .option('-g, --graceful', 'Gracefully handle adapter resets and re-initialize automatically (-g), continuously attempt to re-initialize the adapter (-gg)', (_, prev) => prev + 1, 0)
   .option('-v, --verbose', 'Enable basic logging (-v), more logging (-vv), or debug logging (-vvv)', (_, prev) => prev + 1, 0)
   .parse();
@@ -66,6 +68,33 @@ logger.debug(`Using port conf: ${JSON.stringify(portConf)}`, 'ember-sniff');
 logger.debug(`Opening PCAP output stream to ${options.out ?? 'stdout'}`, 'ember-sniff');
 const pcapWriteStream = options.out ? createWriteStream(options.out, 'utf8') : process.stdout;
 pcapWriteStream.write(createPcapHeader(PCAP_MAGIC_NUMBER_MS));
+
+// outbound frames (only with --send): a producer (e.g. ViLocal) streams newline-
+// terminated hex frames on stdin; each is handed verbatim to mfglibInternalSendPacket
+// on the same mfglib session, so a single adapter can sniff and send at once.
+// stdout stays pure PCAP. Without --send, stdin is never read.
+let activeEzsp, sendReaderStarted = false;
+function startSendReader() {
+  if (sendReaderStarted || !options.send) {
+    return;
+  }
+
+  sendReaderStarted = true;
+  logger.info('Reading outbound frames from stdin', 'ember-sniff');
+  readOutboundFrames(stdin, {
+    logger,
+    okStatus: SLStatus.OK,
+    statusName: status => SLStatus[status],
+    submit: frame => {
+      if (!activeEzsp) {
+        throw new Error('adapter is not ready');
+      }
+
+      // the radio overwrites the last two bytes with the CRC, so the frame must carry a 2-byte FCS placeholder
+      return activeEzsp.mfglibInternalSendPacket(frame);
+    }
+  });
+}
 
 (async function init() {
   const trans = new AdapterTransport(portConf);
@@ -110,6 +139,7 @@ pcapWriteStream.write(createPcapHeader(PCAP_MAGIC_NUMBER_MS));
   const onReset = async resetStatus => {
     ezsp.off('ncpNeedsResetAndInit', onReset);
     trans.off('close', onClose);
+    activeEzsp = undefined; // stop sending until the adapter is back
     logger.error(`Adapter needs reset: status=${EzspStatus[resetStatus]}`, 'ember-sniff');
     if (options.graceful < 1) {
       exit(1);
@@ -153,6 +183,9 @@ pcapWriteStream.write(createPcapHeader(PCAP_MAGIC_NUMBER_MS));
   const onClose = () => onReset(EzspStatus.ERROR_SERIAL_INIT);
   ezsp.once('ncpNeedsResetAndInit', onReset);
   trans.once('close', onClose);
+
+  activeEzsp = ezsp; // route outbound frames to the current session
+  startSendReader();
 
   return ezsp;
 })();
