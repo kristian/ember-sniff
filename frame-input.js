@@ -28,8 +28,9 @@ export function parseOutboundFrame(hex) {
 // read newline-terminated hex frames from `input` and hand each one, in order and
 // one at a time, to `submit(frame)`, which resolves to the SLStatus returned by
 // mfglibInternalSendPacket. Every stage is logged, so a transmission attempt is
-// observable end to end: frame read, bytes submitted, status returned. A returned
-// OK only means the adapter accepted the frame for transmission, not that any
+// observable end to end: frame read, bytes submitted, status returned. Any other
+// status than OK is an error, so a frame the adapter refuses is reported even
+// without -v. A returned OK only means the adapter accepted the frame for transmission, not that any
 // device received it. Returns a promise that resolves once the input has ended
 // or failed and every frame read has been submitted; it never rejects, so a
 // failing input stops sending but never the capture.
@@ -77,7 +78,7 @@ export function readOutboundFrames(input, { submit, logger, okStatus = 0, status
         if (status === okStatus) {
           logger.info(message, namespace);
         } else {
-          logger.warning(message, namespace);
+          logger.error(message, namespace);
         }
       } catch (err) {
         logger.error(`TX #${id}: failed to send frame: ${err instanceof Error ? err.message : String(err)}`, namespace);

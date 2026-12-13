@@ -87,14 +87,14 @@ test('sends frames one at a time', async () => {
   assert.equal(maxInFlight, 1);
 });
 
-test('reports a non-OK status as a warning with its name and value', async () => {
+test('reports a non-OK status as an error with its name and value', async () => {
   const lines = await run(['618855de8c4749\n'], async () => FAIL);
-  assert.ok(lines.includes('warning: TX #1: mfglibInternalSendPacket returned status=FAIL (0x0001)'));
+  assert.ok(lines.includes('error: TX #1: mfglibInternalSendPacket returned status=FAIL (0x0001)'));
 });
 
 test('reports a status without a known name', async () => {
   const lines = await run(['618855de8c4749\n'], async () => 0x0c);
-  assert.ok(lines.includes('warning: TX #1: mfglibInternalSendPacket returned status=UNKNOWN (0x000c)'));
+  assert.ok(lines.includes('error: TX #1: mfglibInternalSendPacket returned status=UNKNOWN (0x000c)'));
 });
 
 test('reports a submit failure (e.g. adapter not ready or EZSP error) as an error', async () => {

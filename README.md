@@ -54,7 +54,7 @@ With `-vv`, every frame is logged to stderr as it passes each stage, numbered in
 [2026-12-01T12:00:05.000Z] ember-sniff: TX #1: mfglibInternalSendPacket returned status=OK (0x0000)
 ```
 
-A non-OK status is logged as a warning and a failed submission (for example while the adapter re-initializes) as an error, both with `-v`. `OK` only means the adapter accepted the frame for transmission, not that any device received it. An invalid line, a line longer than 512 characters and a last line without a line break are logged as errors and not sent. When the producer closes standard input, or reading it fails (logged as an error), Ember Sniff keeps sniffing. Once every frame it read has been submitted, it logs (with `-vv`) that no further frames will be sent.
+A non-OK status and a failed submission (for example while the adapter re-initializes) are logged as errors, even without `-v`. `OK` only means the adapter accepted the frame for transmission, not that any device received it. An invalid line, a line longer than 512 characters and a last line without a line break are logged as errors and not sent. When the producer closes standard input, or reading it fails (logged as an error), Ember Sniff keeps sniffing. Once every frame it read has been submitted, it logs (with `-vv`) that no further frames will be sent.
 
 ```bash
 # Sniff channel 15 and send one prebuilt frame
