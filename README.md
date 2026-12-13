@@ -22,7 +22,7 @@ ember-sniff -p <path> -c <channel> [options]
 - `-c, --channel <number>` - ZigBee channel to sniff, 11-26 (required)
 - `-b, --baud-rate <rate>` - Serial port baud rate
 - `-r, --rtscts` - Enable RTS/CTS flow control
-- `-P, --radio-power <dBm>` - Radio transmit power, default: 5
+- `-P, --radio-power <dBm>` - Radio transmit power, also for frames sent with `--send`, default: 5
 - `-o, --out <file>` - Output file (default: stdout)
 - `-s, --send` - Transmit frames read from standard input, see [Sending frames](#sending-frames)
 - `-g, --graceful` - Graceful restarts on adapter failure: `-g` (single attempt), `-gg` (continuously)

@@ -10,7 +10,7 @@ const emberZliPath = requireHere.resolve('ember-zli');
 const requireFromEmberZli = createRequire(emberZliPath);
 
 const setLogger = requireFromEmberZli('zigbee-herdsman').setLogger;
-const { SLStatus, EzspStatus } = requireFromEmberZli('zigbee-herdsman/dist/adapter/ember/enums.js');
+const { SLStatus, EzspStatus, EmberTXPowerMode } = requireFromEmberZli('zigbee-herdsman/dist/adapter/ember/enums.js');
 const { AdapterTransport } = requireFromEmberZli("zigbee-herdsman/dist/adapter/transport.js");
 import { createPcapFileHeader as createPcapHeader, createPcapPacketRecordMs, PCAP_MAGIC_NUMBER_MS } from 'ember-zli/dist/utils/wireshark.js';
 
@@ -112,6 +112,14 @@ function startSendReader() {
     status = await ezsp.mfglibInternalStart(true);
     if (status !== SLStatus.OK) {
       throw new Error(`Failed to start listening for packets with status=${SLStatus[status]}.`);
+    }
+
+    // mfglib transmits with its own power setting; if the adapter refuses it, keep sniffing (and sending) with its default
+    try {
+      status = await ezsp.mfglibInternalSetPower(EmberTXPowerMode.DEFAULT, radioTxPower);
+      status === SLStatus.OK || logger.warning(`Failed to set mfglib transmit power to ${radioTxPower} status=${SLStatus[status]}.`, 'ember-sniff');
+    } catch (err) {
+      logger.warning(`Failed to set mfglib transmit power to ${radioTxPower}: ${err instanceof Error ? err.message : String(err)}`, 'ember-sniff');
     }
 
     status = await ezsp.mfglibInternalSetChannel(options.channel);
